@@ -1,0 +1,18 @@
+{
+  "description": "Protege secretos, requisitos originales e historial de Git en los proyectos creados por agente-dev",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Read|Grep|Write|Edit|NotebookEdit|Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell.exe",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${CLAUDE_PLUGIN_ROOT}/scripts/hook-guardian.ps1"],
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "andreymendozaa",
+  "description": "Agentes de desarrollo web con IA",
+  "owner": { "name": "andreymendozaa" },
+  "plugins": [
+    {
+      "name": "agente-dev",
+      "source": "./",
+      "description": "De un documento de requisitos a una aplicación web, en cualquier tecnología y con uso responsable de la IA"
+    }
+  ]
+}
