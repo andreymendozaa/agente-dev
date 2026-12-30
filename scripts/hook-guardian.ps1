@@ -68,8 +68,14 @@ try {
     if ($tipo) { Send-Decision 'deny' "El contenido incluye un secreto ($tipo). Usa una variable de entorno y documentala en .env.example sin valor." }
 
     if ($cmd) {
+        # Lo que se busca es la accion, no la mencion: se apartan el texto de un archivo que se esta escribiendo
+        # (cat > README.md <<'EOF' ... EOF), los desvios que no escriben (2>/dev/null) y el patron de grep.
+        # Lo que se entrega a un interprete (bash, node, python <<EOF) o se guarda como script si se revisa completo.
+        $accion = [regex]::Replace($cmd, '(?ms)^(?![^\r\n]*\.(?:sh|bash|ps1|psm1|cmd|bat|[cm]?js|[cm]?ts|py|rb|pl|php)\b)(?<ini>[^\r\n]*\b(?:cat|tee)\b[^\r\n|]*<<-?\s*(["'']?)(?<fin>\w+)\1[^\r\n|]*)\r?\n.*?^\s*\k<fin>[ \t]*\r?$', '${ini}')
+        $accion = $accion -replace '\d?>{1,2}\s*(?:/dev/null|\$null\b|&\d)', ' '
+        $accion = [regex]::Replace($accion, '(?<![\w\-])(?:grep|egrep|rg)(?:\s+(?:-(?![a-zA-Z]*[fg])[a-zA-Z]+|--(?!include|exclude|file|glob|iglob)[\w\-]+))*\s+(?:"[^"]*"|''[^'']*''|[^\s"''|;&<>]+)', 'grep PATRON')
         if ($cmd -match 'alertas\.ps1\b.*\bresolver\b') { Send-Decision 'ask' 'Vas a dar por resuelta una alerta de los requisitos. Confirma solo si la decision es tuya.' }
-        if ($cmd -match 'alertas\.json|ALERTAS\.md' -and $cmd -match '(?:>|Set-Content|Out-File|Add-Content|WriteAllText|Remove-Item|\brm\b|\bdel\b|\bsed\s+-i|\btee\b)') { Send-Decision 'deny' 'Las alertas solo se cambian con alertas.ps1.' }
+        if ($accion -match 'alertas\.json|ALERTAS\.md' -and $accion -match '(?:>|Set-Content|Out-File|Add-Content|WriteAllText|Remove-Item|\brm\b|\bdel\b|\bsed\s+-i|\btee\b)') { Send-Decision 'deny' 'Las alertas solo se cambian con alertas.ps1.' }
         $tipo = Find-SecretoConfianzaAlta $cmd
         if ($tipo) { Send-Decision 'deny' "El comando incluye un secreto ($tipo)." }
         $git = '\bgit(?:\.exe)?["'']?(?:\s+-{1,2}[\w\-.=]+(?:\s+(?:"[^"]*"|''[^'']*''|[^\s\-]\S*))?)*?\s+'
@@ -81,7 +87,7 @@ try {
         if ($cmd -match '\bdocker(?:\.exe)?["'']?[\s-]+compose\b[^;|&\r\n]*\sconfig\b(?![^;|&\r\n]*(?:\s-q\b|--quiet|--services|--images|--volumes|--no-interpolate))') { Send-Decision 'deny' '"docker compose config" imprime los secretos. Usa --quiet para validar.' }
         if ($cmd -match '\bdocker\b[^;|&\r\n]*(?:\sdown\b[^;|&\r\n]*(?:\s-v\b|--volumes)|\svolume\s+(?:rm|prune)|\ssystem\s+prune)') { Send-Decision 'ask' 'Este comando borra volumenes o datos de Docker.' }
         if ($cmd -match '(?:^|[;|&"''\s])(?:printenv|(?:Get-ChildItem|gci|ls|dir)\s+env:)' -or $cmd -match '^\s*env\s*(?:$|\|)') { Send-Decision 'deny' 'Listar todas las variables de entorno puede mostrar secretos.' }
-        if ($cmd -match $rxEnv -and $cmd -match '(?<![\w\-])(?:cat|type|gc|Get-Content|more|less|head|tail|sed|awk|grep|rg|Select-String|sls|findstr|strings|ReadAllText|ReadAllLines|cp|copy|Copy-Item|mv|Move-Item|git(?:\.exe)?["'']?\s+add)(?![\w\-])') { Send-Decision 'deny' 'Los archivos .env no se leen, copian ni versionan desde la IA. Usa scripts/crear-env.ps1.' }
+        if ($accion -match $rxEnv -and $accion -match '(?<![\w\-])(?:cat|type|gc|Get-Content|more|less|head|tail|sed|awk|grep|rg|Select-String|sls|findstr|strings|ReadAllText|ReadAllLines|cp|copy|Copy-Item|mv|Move-Item|git(?:\.exe)?["'']?\s+add)(?![\w\-])') { Send-Decision 'deny' 'Los archivos .env no se leen, copian ni versionan desde la IA. Usa scripts/crear-env.ps1.' }
         if ($cmd -notmatch 'extraer-requisitos\.ps1') {
             foreach ($o in $originales) {
                 if ($cmd.Replace('/', '\').IndexOf($o, [StringComparison]::OrdinalIgnoreCase) -ge 0) { Send-Decision 'deny' 'El comando toca el requisito original sin sanear. Usa la copia de docs/requisitos/.' }
