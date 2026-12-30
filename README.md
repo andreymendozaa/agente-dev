@@ -17,6 +17,12 @@ Para probarlo desde una copia local: `claude --plugin-dir <carpeta de agente-dev
 
 **Necesita** Windows con PowerShell 5.1, Git (sirve el de GitHub Desktop) y Docker Desktop. Los lenguajes no hacen falta en el equipo: corren dentro de Docker.
 
+**Recomendado:** la skill oficial `frontend-design` de Anthropic, que el agente `disenador-ui` usa al definir y mejorar la interfaz. Se instala aparte; sin ella todo funciona, y el agente avisa de que falta:
+
+```
+/plugin install frontend-design@claude-plugins-official
+```
+
 ## Usar
 
 | Comando | Qué hace |
