@@ -90,9 +90,9 @@ $o = New-Object System.Text.StringBuilder
 [void]$o.AppendLine("| Datos personales | $($pers.Count) |`n| Infraestructura | $($infra.Count) |`n| Ordenes dirigidas a la IA | $($iny.Count) |`n| Pedidos riesgosos | $($ale.Count) |`n| Imagenes en cuarentena | $nImg |`n| Archivos no analizados | $($noLeidos.Count) |`n")
 if ($crit.Count) { [void]$o.AppendLine("> **Hay credenciales de produccion en el documento.** Avisa a quien lo envio y pide que las cambien: ya quedaron expuestas al compartirlas. El proyecto no debe usarlas; se trabaja con credenciales locales generadas.`n") }
 if ($h.Count) {
-    [void]$o.AppendLine("## Hallazgos`n`nLinea = linea del texto extraido (suma 5 para ubicarla en el archivo REQ).`n`n| Marcador | Severidad | Tipo | Ambiente | Archivo | Linea | Longitud |`n|---|---|---|---|---|---|---|")
+    [void]$o.AppendLine("## Hallazgos`n`nLinea = linea del texto extraido (suma 5 para ubicarla en el archivo REQ).`n`n| Marcador | Severidad | Tipo | Ambiente | Archivo | Linea |`n|---|---|---|---|---|---|")
     $orden = @{ CRITICA = 0; ALTA = 1; MEDIA = 2 }
-    foreach ($x in $h | Sort-Object { $orden[$_.Severidad] }, Marcador) { [void]$o.AppendLine("| ``$($x.Marcador)`` | $($x.Severidad) | $($x.Tipo) | $($x.Ambiente) | ``$($x.Archivo)`` | $($x.Linea) | $($x.Longitud) |") }
+    foreach ($x in $h | Sort-Object { $orden[$_.Severidad] }, Marcador) { [void]$o.AppendLine("| ``$($x.Marcador)`` | $($x.Severidad) | $($x.Tipo) | $($x.Ambiente) | ``$($x.Archivo)`` | $($x.Linea) |") }
     [void]$o.AppendLine()
 }
 if ($noLeidos.Count) { [void]$o.AppendLine("## Archivos NO analizados`n`nPueden contener requisitos o datos sensibles que nadie ha revisado.`n`n$($noLeidos -join "`n")`n") }

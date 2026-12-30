@@ -19,6 +19,8 @@ Confirma en la documentación oficial las versiones con soporte y la compatibili
 
 **Contrato.** `contrato/openapi.yaml` completo para P0 y P1: rutas, DTO, validaciones, errores con un formato común, seguridad y un ejemplo sintético por operación. Los constructores trabajarán en paralelo solo con esto. Si los requisitos piden GraphQL u otro estilo, usa su equivalente.
 
-**Plan.** Completa `docs/PLAN.md`: base ejecutable, un recorrido completo de punta a punta, el resto de P0 y luego P1. Integra las protecciones del guardián, excluye lo que tenga alerta pendiente y reparte según los minutos del encargo.
+**Plan.** Completa `docs/PLAN.md`: base ejecutable, un recorrido completo de punta a punta, el resto de P0 y luego P1. Nombra la herramienta de análisis estático de cada parte, dónde corre el pipeline y qué revisa. Integra las protecciones del guardián, excluye lo que tenga alerta pendiente y reparte según los minutos del encargo.
+
+**Decisiones.** Cada una en `docs/wiki/decisiones.md` con contexto, opciones, motivo y consecuencia, enlazada a la regla o al requisito que la causa.
 
 Devuelve: stack y motivo, alternativa descartada, las 3 decisiones más importantes, imágenes Docker necesarias, riesgos y lo que requiere aprobación.

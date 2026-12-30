@@ -13,6 +13,7 @@ Aprendidas en proyectos anteriores, sobre todo en [citas](https://github.com/and
 
 ## Pruebas
 - Cada prueba crea sus datos; no supone que la base está vacía ni que su registro es el primero.
+- La base de pruebas es otra: si las pruebas recrean el esquema, usa un proyecto de contenedores o una base con nombre propio para no borrar la de la demostración.
 - Primero una prueba que falle por la razón correcta y después el arreglo.
 
 ## Docker en Windows
@@ -25,4 +26,7 @@ Aprendidas en proyectos anteriores, sobre todo en [citas](https://github.com/and
 
 ## Proceso
 - Un documento o plan puede afirmar que algo existe sin que sea cierto: se comprueba en el código.
+- Una herramienta configurada que nadie ejecuta no revisa nada: el análisis de código va en `verificar.sh` y en el pipeline desde la base.
+- Dividir los commits por historia mientras se construye cuesta minutos; al final ya no se puede separar sin reescribir el historial.
+- `core.hooksPath` no viaja con el repositorio: se activa en cada copia clonada y se documenta en el README.
 - El contrato primero: evita que frontend y backend se construyan distintos.

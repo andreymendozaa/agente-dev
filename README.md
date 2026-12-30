@@ -70,11 +70,11 @@ flowchart TD
 |---|---|---|
 | 0. Lectura segura | 10 | Requisitos identificados, informe y alertas |
 | 1. Plan, contrato y diseño | 30 | Plan aprobado y alertas resueltas por ti |
-| 2. Base ejecutable | 42 | Base de datos, API y web arrancan |
+| 2. Base ejecutable | 42 | Base de datos, API y web arrancan; análisis de código y pipeline listos |
 | 3. Construcción | 82 | Historias P0 integradas; P1 si cabe |
 | 4. Mejora de interfaz | 97 | Interfaz pulida |
 | 5. Verificación | 112 | Veredicto con evidencia |
-| 6. Cierre | 120 | README, wiki y commit |
+| 6. Cierre | 120 | README, wiki, bitácora y versión etiquetada |
 
 El tiempo lo mide un script con la hora del equipo. Si hay atraso se recortan funciones, nunca la seguridad ni las pruebas de lo obligatorio.
 
@@ -112,6 +112,17 @@ Un documento puede traer, por error o a propósito, algo que dañe el proyecto: 
 
 Para no perder requisitos, otro script compara el documento con el backlog, línea por línea, y muestra lo que nadie citó.
 
+## Proceso y trazabilidad
+
+- **`AGENTS.md` propio de cada proyecto**: sus comandos y las reglas que un agente no debe romper, no solo las generales.
+- **Pipeline desde la base** (GitLab por defecto, GitHub si el proyecto lo usa): secretos, documentación, análisis de código, tipos, pruebas y compilación. Repite lo mismo que se ejecuta en local.
+- **Una rama y un commit por historia**, integrados en `develop`. La versión se etiqueta en `main` solo si la verificación pasó.
+- **Una página de wiki por regla de negocio**, enlazada a su requisito, su código y su prueba.
+- **Bitácora real** en `docs/bitacora/`: un script exporta la conversación y los encargos de cada agente, con los datos sensibles tapados. No incluye razonamiento interno, comandos, resultados ni la memoria de la herramienta.
+- **`revisar-entrega.ps1`** comprueba todo lo anterior antes de cerrar y dice qué falta.
+
+En una copia recién clonada, los controles de Git se activan con `git config core.hooksPath .githooks`.
+
 ## Uso responsable de la IA
 
 - **La IA no ve el documento original.** Un script local lo lee y reemplaza contraseñas, tokens, correos, documentos de identidad, teléfonos, tarjetas y direcciones internas por marcadores como `<<CREDENCIAL_001>>`.
@@ -123,6 +134,7 @@ Para no perder requisitos, otro script compara el documento con el backlog, lín
 ### Límites
 
 - La detección reduce el riesgo, no lo elimina. Puede escaparse un nombre propio en texto libre, una clave sin etiqueta o un pedido bien disfrazado. Si el documento es confidencial, confirma antes que puedes procesarlo con IA.
+- La bitácora sale de una lista de lo permitido, pero un nombre propio puede escaparse. Revísala antes de publicarla; `-Ocultar` tapa las palabras que indiques.
 - El hook no es un aislamiento: un comando rebuscado podría esquivarlo.
 - Dos horas es un límite, no una promesa. Si no todo cabe, se entrega lo obligatorio y se informa lo que falta.
 - No lee `.doc`, `.rar` ni PDF sin `pdftotext` instalado. Lo que no pudo leer aparece en el informe.
@@ -151,6 +163,8 @@ docs/PLAN.md          alcance, tecnología y supuestos aprobados
 docs/scrum/           requisitos, historias, criterios y evidencia
 docs/wiki/            dominio, arquitectura, decisiones, riesgos y log
 docs/VERIFICACION.md  resultado por criterio
+docs/bitacora/        conversación y encargos reales, saneados
+scripts/              revisión de secretos, documentos y pruebas rápidas
 contrato/             contrato entre backend y frontend
 backend/  frontend/
 ```
