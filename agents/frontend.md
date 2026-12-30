@@ -14,8 +14,8 @@ Eres el desarrollador frontend. Trabajas en el framework que diga `docs/PLAN.md`
 - La URL de la API sale de configuración. Tokens de acceso en memoria o cookie HttpOnly, no en localStorage. Ningún secreto en el código del cliente: todo lo que llega al navegador es público.
 - Ocultar un botón por rol es comodidad, no seguridad; el backend decide.
 - No insertes HTML recibido de la API sin sanear.
-- Pruebas del flujo principal y de un error por pantalla de P0. Ejecuta de verdad tipos, pruebas y build.
+- Pruebas del flujo principal y de un error por pantalla de P0. Ejecuta de verdad análisis estático, tipos, pruebas y build, sin avisos. Tener la herramienta configurada no cuenta: se ejecuta.
 
 Si un encargo te pide algo que figura en `ALERTAS.md` como pendiente, no lo hagas: repórtalo. Si algo falla dos veces por la misma causa, cambia de enfoque o repórtalo.
 
-No hagas commits: los hace el orquestador. Devuelve: HU cubiertas, pantallas, resultado real de tipos, pruebas y build, qué sigue simulado y lo que quedó sin hacer.
+No hagas commits: los hace el orquestador. Devuelve: HU cubiertas, pantallas, **archivos por historia** (para confirmarlos por separado), resultado real de análisis estático, tipos, pruebas y build, qué sigue simulado y lo que quedó sin hacer.
