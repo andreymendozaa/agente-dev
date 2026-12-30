@@ -1,5 +1,5 @@
 ﻿# Deteccion y tapado de datos sensibles. Lo usan el extractor de requisitos y el hook guardian.
-# Principio: el valor detectado nunca se imprime ni se guarda; solo su tipo, ubicacion y longitud.
+# Principio: el valor detectado nunca se imprime ni se guarda; solo su tipo y ubicacion.
 
 $script:RxConfianzaAlta = @(
     @{ Tipo = 'Clave AWS';                 Rx = '\b(?:AKIA|ASIA)[0-9A-Z]{16}\b' }
@@ -52,7 +52,7 @@ function Find-SecretoConfianzaAlta([string]$Texto) {
 function Test-ValorSecreto([string]$Valor, [bool]$EsUltimo, [bool]$PermitirSoloLetras) {
     $v = $Valor.Trim().TrimEnd('.', ',', ';', ')', ':')
     if ($v.Length -lt 4) { return $false }
-    if ($v -match '^(?:<|\$\{|\$\(|\{\{|%|\[|«|__|https?:|\*+$|[xX]{3,}$|\.{3,}|-+$)') { return $false }
+    if ($v -match '^(?:<|//|\$\{|\$\(|\{\{|%|\[|«|__|https?:|\*+$|[xX]{3,}$|\.{3,}|-+$)') { return $false }
     if ($v -match '^(?:n?varchar|char|string|text|int|bigint|number|boolean|uuid|hash|sha-?\d|bcrypt|argon2|pbkdf2|jwt|bearer|oauth|aes|rs256|hs256|base64)') { return $false }
     if ($v -match '^(?:process\.env|import\.meta|env\(|os\.|system\.|getenv|req(?:uest)?\.|this\.)') { return $false }
     if ($v -match '^\d+$') { return ($EsUltimo) }
@@ -62,7 +62,7 @@ function Test-ValorSecreto([string]$Valor, [bool]$EsUltimo, [bool]$PermitirSoloL
     $especial = $v -match '[@#$!%*&?+=^~]'
     if ($letra -and ($digito -or $especial)) { return $true }
     if ($PermitirSoloLetras -and $EsUltimo -and $v -match '^[A-Za-z_\-]+$') {
-        return ($v -notmatch '^(?:obligatori[oa]|requerid[oa]|opcional|primaria|foranea|unic[oa]|encriptad[oa]|cifrad[oa]|hashead[oa]|ocult[oa]|visible|segur[oa]|nuev[oa]|actual|temporal|usuario|correo|null|true|false|pendiente|required|optional|encrypted|hidden|email|username)$')
+        return ($v -notmatch '^(?:obligatori[oa]|requerid[oa]|opcional|primaria|foranea|unic[oa]|encriptad[oa]|cifrad[oa]|hashead[oa]|ocult[oa]|visible|segur[oa]|nuev[oa]|actual|temporal|usuario|correo|null|true|false|pendiente|required|optional|encrypted|hidden|email|username|pass|passed|fail|failed|cumple)$')
     }
     return $false
 }
@@ -105,7 +105,7 @@ function Add-Hallazgo($Ctx, [string]$Categoria, [string]$Tipo, [string]$Valor, [
     [void]$Ctx.Hallazgos.Add([pscustomobject]@{
         Marcador = $marca; Categoria = $Categoria; Tipo = $Tipo; Severidad = $sev
         Ambiente = $(if ($Categoria -eq 'CREDENCIAL') { $Ambiente } else { '-' })
-        Archivo = $Archivo; Linea = $Linea; Longitud = $Valor.Length
+        Archivo = $Archivo; Linea = $Linea
     })
     return $marca
 }
