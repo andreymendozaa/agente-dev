@@ -1,6 +1,6 @@
 {
   "name": "agente-dev",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Convierte un documento de requisitos (Word, ZIP o carpeta) en una aplicación web, en la tecnología que pidan o en la recomendada, con un equipo de agentes, alertas ante pedidos extraños y control de datos sensibles y tiempo.",
   "author": { "name": "andreymendozaa" },
   "repository": "https://github.com/andreymendozaa/agente-dev",

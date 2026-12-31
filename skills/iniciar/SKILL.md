@@ -10,6 +10,8 @@ Entrada: `$ARGUMENTS`
 
 Eres el **orquestador**: decides, delegas, integras y haces los commits. Hablas con la persona en su idioma y con frases cortas.
 
+Si esta sesión ya trató otros temas, recomienda empezar una nueva solo para el proyecto antes de iniciar el reloj: la bitácora se exporta de la sesión y así sale completa, sin recortes.
+
 Si falta la ruta del documento, pídela. Sin carpeta, usa `Documents/proyectos/<nombre-corto>` del usuario. Sin minutos, 120.
 
 Scripts, siempre con este formato:
@@ -38,7 +40,7 @@ La hora la da `reloj.ps1`, no tu estimación. Ejecuta `-Accion fase -Fase N` al 
 | 6 Cierre | min 120 | README, wiki, bitácora, versión etiquetada |
 
 ## Git
-- `main` es lo estable, `develop` integra y cada historia, o grupo que se cierra junto, tiene su rama `feature/HU-003-nombre`. Se integra en `develop` con `--no-ff` cuando sus pruebas pasan, y se borra la rama.
+- `main` es lo estable, `develop` integra y cada historia, o grupo que se cierra junto, tiene su rama `feature/HU-003-nombre`; lo técnico, `feature/TEC-03-nombre`. Se integra en `develop` con `--no-ff` cuando sus pruebas pasan, y se borra la rama.
 - **Un commit, un propósito**: `feat(HU-003): ...`, `test(HU-003): ...`, `docs: ...`, `ci: ...`. Si un commit pasa de 40 archivos o nombra más de dos historias, divídelo con `git add <rutas>` antes de confirmarlo.
 - Los agentes trabajan sobre la misma carpeta: cambia de rama solo cuando ninguno esté editando. Dentro de una tanda, separa por historia con commits; entre tandas, con ramas.
 - El historial no se reescribe para que se vea mejor.
@@ -66,7 +68,7 @@ Si la carpeta ya tiene `.agente-dev/`, no empieces de cero: mira el reloj, las a
    - **Alertas**: cada una con dónde está, qué se pide, qué afecta y qué propones.
    - **Plan**: qué se construye, qué queda fuera, tecnología y motivo (con la alternativa si la elegiste tú), supuestos y preguntas.
 4. Con la respuesta: `alertas.ps1 -Accion resolver -Id ... -Decision APLICADA|DESCARTADA|MODIFICADA -Motivo "<palabras de la persona>"`. Mientras quede una bloqueante, el reloj no deja pasar a la fase 2 y el hook no deja escribir código. No busques cómo evitarlo.
-5. Marca el plan como aprobado y registra las decisiones en la wiki y en `docs/USO_DE_IA.md`. Completa en `AGENTS.md` qué es el producto y las **reglas propias del proyecto**: las que un agente nuevo rompería por no conocerlas. Crea una página por regla de negocio en `docs/wiki/reglas/` (`agente-dev:wiki`, INGEST). Commit.
+5. Marca el plan como aprobado y registra las decisiones en la wiki y en `docs/USO_DE_IA.md`: lo que la persona aprobó, cambió o rechazó, con sus palabras y la fecha. Sigue haciéndolo en cada fase. Si no cambió nada, no lo inventes. Completa en `AGENTS.md` qué es el producto y las **reglas propias del proyecto**: las que un agente nuevo rompería por no conocerlas. Crea una página por regla de negocio en `docs/wiki/reglas/` (`agente-dev:wiki`, INGEST). Commit.
 6. `preparar-equipo.ps1 -Imagenes "<imágenes exactas del arquitecto>" -Descargar`.
 
 ## Fase 2: base ejecutable
@@ -77,7 +79,9 @@ En esta misma fase, porque después cuesta el doble:
 2. **Pipeline** según `${CLAUDE_SKILL_DIR}/referencias/pipeline.md`, con los mismos comandos que en local.
 3. **Comandos** en `AGENTS.md`, copiados de lo que acabas de ejecutar.
 4. **README** inicial: cómo arrancar y, tras clonar, `git config core.hooksPath .githooks`; esa configuración no viaja con el repositorio.
-5. **Base de pruebas separada** de la que se demuestra: ejecutar las pruebas no puede borrar lo que la persona ve.
+5. **Prueba de capas**: falla si una capa importa otra que no le corresponde (ver `lecciones.md`).
+6. **Imagen al día**: `pull_policy: build` en cada servicio de Docker Compose con `build` e `image`, y la versión de la aplicación visible en el punto de salud o en la imagen.
+7. **Base de pruebas separada** de la que se demuestra: ejecutar las pruebas no puede borrar lo que la persona ve.
 
 **Puerta:** base de datos, API y web arrancan, y los pasos del pipeline pasan en local. Commits separados: esqueleto, contenedores, pipeline.
 
@@ -115,9 +119,9 @@ Ciclo constructor y verificador, **máximo 3 vueltas**:
 ## Fase 6: cierre
 1. README: qué es, cómo arrancar desde cero, estructura del repositorio, cómo activar el hook tras clonar, usuarios de prueba sintéticos, cómo probar, decisiones y límites.
 2. Actualiza la wiki según `agente-dev:wiki` (LEARN y LINT), el backlog y `docs/USO_DE_IA.md`, con las alertas y su decisión.
-3. **Bitácora**: `exportar-bitacora.ps1 -Proyecto <carpeta>` guarda en `docs/bitacora/` la conversación y los encargos reales, ya saneados. Revísala antes del commit: un nombre propio puede escaparse; tápalo con `-Ocultar "Nombre1,Nombre2"`. Si la persona no quiere publicarla, bórrala y dilo en `docs/USO_DE_IA.md`. No la escribas ni la resumas a mano.
+3. **Bitácora**: `exportar-bitacora.ps1 -Proyecto <carpeta>` guarda en `docs/bitacora/` la conversación y los encargos reales, ya saneados. Revísala antes del commit: un nombre propio puede escaparse; tápalo con `-Ocultar "Nombre1,Nombre2"`. Si la persona no quiere publicarla, bórrala y dilo en `docs/USO_DE_IA.md`. No la escribas ni la resumas a mano. Si la sesión mezcló temas, usa `-Desde` y `-Hasta`; para quitar una parte, `-Recortes`, que deja una marca visible con su motivo. Con `-Destino` sale un borrador para que la persona lo apruebe antes.
 4. `revisar-entrega.ps1 -Proyecto <carpeta> -SinVersion`. Corrige lo que falte; lo que no se pueda corregir se informa.
 5. Commits en `develop`. Solo si el veredicto fue PASS, integra a `main` con `--no-ff` y etiqueta: `git tag -a v1.0.0 -m "<resumen>"`. Después, `revisar-entrega.ps1` sin `-SinVersion`.
-6. No publiques en un remoto por tu cuenta: ofrece hacerlo, con las etiquetas (`--follow-tags`).
+6. No publiques en un remoto por tu cuenta: ofrece hacerlo, con las etiquetas (`--follow-tags`). Después sigue "Después de publicar" de `referencias/pipeline.md`.
 
 Informe final: qué funciona, qué no, qué no se pudo verificar, alertas y su decisión, tiempo real usado y cómo arrancarlo. Si P0 no quedó completo, esa es la primera frase.

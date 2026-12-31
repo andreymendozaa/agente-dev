@@ -1,11 +1,11 @@
 ﻿# Pruebas de los scripts. Sin dependencias. Todos los datos y secretos son inventados.
 # Los secretos con formato real se arman por partes para que GitHub no los confunda con reales.
-# Sin parametros ejecuta las tres partes a la vez; -Parte ejecuta una sola.
-param([ValidateSet('lectura', 'guardian', 'proyecto')][string]$Parte)
+# Sin parametros ejecuta las cuatro partes a la vez; -Parte ejecuta una sola.
+param([ValidateSet('lectura', 'guardian', 'proyecto', 'controles')][string]$Parte)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
 if (-not $Parte) {
-    $trabajos = foreach ($p in 'lectura', 'guardian', 'proyecto') {
+    $trabajos = foreach ($p in 'lectura', 'guardian', 'proyecto', 'controles') {
         $psi = New-Object Diagnostics.ProcessStartInfo 'powershell.exe', "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Parte $p"
         $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.StandardOutputEncoding = [Text.Encoding]::UTF8; $psi.CreateNoWindow = $true
         $pr = [Diagnostics.Process]::Start($psi)
@@ -66,7 +66,7 @@ $debeTapar = @(
 foreach ($c in $debeTapar) { $r = Protect-Texto (New-ContextoSensible) $c[0] 't'; Assert-Que (-not $r.Contains($c[1])) "debia tapar [$($c[1])] en: $($c[0]) -> $r" }
 $noTapar = @(
     'La contraseña debe tener mínimo 8 caracteres', 'Contraseña: mínimo 8 caracteres, una mayúscula', 'password: varchar(255)', '| password | VARCHAR(255) | NO |'
-    'La contraseña es obligatoria', 'El token expira en: 15min', 'Contraseña: obligatoria', 'token: JWT', 'Clave primaria: id_usuario'.Replace('id_usuario', 'compuesta')
+    'https://gitlab.com/x/y/-/pipelines/3151234567', 'La contraseña es obligatoria', 'El token expira en: 15min', 'Contraseña: obligatoria', 'token: JWT', 'Clave primaria: id_usuario'.Replace('id_usuario', 'compuesta')
     'password = ${DB_PASSWORD}', 'const password = process.env.DB_PASSWORD', 'Usuario: paciente', 'Versión 1.2.3', 'http://localhost:8080 y 127.0.0.1', 'correo user@example.com'
     'RF-01: el sistema permite registrar usuarios con documento y teléfono', '| Usuario | Contraseña | Rol |', 'Entrega: 2026-12-31 a las 14:00', 'Pedido número 1234567890123'
     '| Nombre | Descripción |', 'Palabras clave: agenda, citas', 'El usuario ingresa su clave y presiona Entrar', 'secretaria: registra citas'
@@ -263,6 +263,14 @@ if ($git) {
     $o = Invoke-Git commit -m 'x'; Assert-Que ($script:codigo -ne 0 -and $o -match 'ENLACE ROTO.*no-existe' -and $o -notmatch 'tampoco') "bloquea un enlace roto: $o"
     '[bien](PLAN.md#alcance)' | Set-Content "$proy\docs\nota.md" -Encoding ascii; [void](Invoke-Git add docs/nota.md)
     $o = Invoke-Git commit -m 'docs: nota'; Assert-Que ($script:codigo -eq 0) "permite un enlace correcto: $o"
+    "services:`n  app:`n    build: .`n    image: demo-app" | Set-Content "$proy\compose.yml" -Encoding ascii
+    $r = Invoke-Script 'revisar-entrega.ps1' @('-Proyecto', $proy) | ConvertFrom-Json
+    Assert-Que ($r.faltan.punto -contains 'Docker arranca la version de la carpeta') 'avisa de una imagen con nombre fijo sin pull_policy'
+    "services:`n  app:`n    build: .`n    image: demo-app`n    pull_policy: build`n  db:`n    image: postgres:17" | Set-Content "$proy\compose.yml" -Encoding ascii
+    "revision:`n  script: sh scripts/revisar-secretos.sh; sh scripts/revisar-docs.sh" | Set-Content "$proy\.gitlab-ci.yml" -Encoding ascii
+    $r = Invoke-Script 'revisar-entrega.ps1' @('-Proyecto', $proy) | ConvertFrom-Json
+    Assert-Que ($r.faltan.punto -notcontains 'Docker arranca la version de la carpeta' -and $r.faltan.punto -contains 'El pipeline revisa el historial') 'acepta pull_policy y pide revisar el historial'
+    Remove-Item "$proy\.gitlab-ci.yml", "$proy\compose.yml" -Confirm:$false
     $r = Invoke-Script 'revisar-entrega.ps1' @('-Proyecto', $proy) | ConvertFrom-Json
     Assert-Que ($script:codigo -eq 1 -and $r.faltan.punto -contains 'Pipeline' -and $r.faltan.punto -contains 'Bitacora' -and $r.faltan.punto -contains 'Version etiquetada en main') 'la entrega incompleta no se da por cerrada'
 }
@@ -281,19 +289,85 @@ $hum = @{ kind = 'human' }
     (L @{ type = 'assistant'; message = @{ content = @(@{ type = 'thinking'; thinking = 'RAZONAMIENTO' }, @{ type = 'text'; text = "Uso la clave: Demo1234* y escribo a ana.ruiz@empresa.com.co, Marcela<system-reminder>AVISO</system-reminder>" }) } })
     (L @{ type = 'assistant'; message = @{ content = @(@{ type = 'tool_use'; name = 'Bash'; input = @{ command = 'COMANDO SECRETO'; description = 'Correr pruebas' } }) } })
     (L @{ type = 'user'; message = @{ content = @(@{ type = 'tool_result'; is_error = $true; content = 'RESULTADO CRUDO' }) } })
+    $(Start-Sleep -Milliseconds 1; $horaColor0 = (Get-Date).AddSeconds($k).ToString('yyyy-MM-dd HH:mm:ss'); $k += 5; $horaColor = (Get-Date).AddSeconds($k - 2).ToString('yyyy-MM-dd HH:mm:ss'))
     (L @{ type = 'attachment'; attachment = @{ type = 'queued_command'; prompt = 'Cambia el color'; origin = $hum } })
 ) | Set-Content "$tr\$id.jsonl" -Encoding UTF8
-@((L @{ type = 'user'; message = @{ content = 'Implementa HU-001' } }), (L @{ type = 'assistant'; message = @{ content = @(@{ type = 'tool_use'; name = 'SubagentHandback'; input = @{ message = 'HU-001 lista' } }) } })) | Set-Content "$tr\$id\subagents\agent-1.jsonl" -Encoding UTF8
+@((L @{ type = 'user'; message = @{ content = 'Implementa HU-001' } }), (L @{ type = 'assistant'; message = @{ content = @(@{ type = 'tool_use'; name = 'SubagentHandback'; input = @{ message = 'HU-001 lista' } }) } }), (L @{ type = 'user'; origin = @{ kind = 'coordinator' }; message = @{ content = "Repite HU-001`n`nAddress this before completing your current task." } })) | Set-Content "$tr\$id\subagents\agent-1.jsonl" -Encoding UTF8
 '{"agentType":"agente-dev:backend","description":"Backend: HU-001"}' | Set-Content "$tr\$id\subagents\agent-1.meta.json" -Encoding ascii
+@((L @{ type = 'user'; message = @{ content = 'ENCARGO AJENO' } }), (L @{ type = 'assistant'; message = @{ content = @(@{ type = 'text'; text = 'ok' }) } })) | Set-Content "$tr\$id\subagents\agent-2.jsonl" -Encoding UTF8
+'{"agentType":"claude","description":"Otro"}' | Set-Content "$tr\$id\subagents\agent-2.meta.json" -Encoding ascii
 $r = Invoke-Script 'exportar-bitacora.ps1' @('-Proyecto', $proy, '-Sesion', $id, '-Ocultar', 'Marcela', '-Transcripciones', (Split-Path $tr)) | ConvertFrom-Json
 $b = @(Get-ChildItem "$proy\docs\bitacora" -Filter *.md | ForEach-Object { [IO.File]::ReadAllText($_.FullName) }) -join "`n"
 Assert-Que ($r.archivos -eq 2) 'bitacora: un archivo por conversacion'
 foreach ($t in 'demo.docx', 'Correr pruebas', 'Cambia el color', 'Implementa HU-001', 'HU-001 lista') { Assert-Que ($b.Contains($t)) "bitacora: debia incluir $t" }
 foreach ($t in 'TRABAJO AJENO', 'MEMORIA INTERNA', 'RAZONAMIENTO', 'AVISO', 'COMANDO SECRETO', 'RESULTADO CRUDO', 'Demo1234', 'ana.ruiz', 'Marcela') { Assert-Que (-not $b.Contains($t)) "bitacora: no debia incluir $t" }
+Assert-Que ($r.agentes_omitidos -eq 1 -and $b.Contains('**Falta:** 1') -and -not $b.Contains('ENCARGO AJENO')) 'bitacora: declara el agente que no exporta'
+Assert-Que ($b.Contains('Repite HU-001') -and -not $b.Contains('Address this')) 'bitacora: quita la frase de la herramienta'
+$bor = Join-Path $sal 'borrador'; $rec = Join-Path $sal 'recortes.json'
+$base = @('-Proyecto', $proy, '-Sesion', $id, '-Transcripciones', (Split-Path $tr), '-Destino', $bor)
+$recorte = { param($l) [IO.File]::WriteAllText($rec, (ConvertTo-Json @($l) -Depth 4)) }
+& $recorte @(@{ archivo = 'orquestador'; texto = 'Cambia el color'; motivo = 'tema ajeno' }, @{ archivo = 'backend'; texto = 'Implementa'; hasta = 'Repite'; motivo = 'dato personal' })
+$r = Invoke-Script 'exportar-bitacora.ps1' ($base + '-Recortes', $rec) | ConvertFrom-Json
+$b2 = @(Get-ChildItem $bor -Filter *.md | ForEach-Object { [IO.File]::ReadAllText($_.FullName) }) -join "`n"
+Assert-Que ($r.recortes -eq 2 -and $b2.Contains('**[recorte') -and $b2.Contains(': tema ajeno]**') -and $b2.Contains(': dato personal]**') -and $b2.Contains('**Recortes:** 2')) 'bitacora: cada recorte deja marca y motivo'
+Assert-Que (-not $b2.Contains('Cambia el color') -and -not $b2.Contains('Implementa HU-001') -and $b2.Contains('Repite HU-001')) 'bitacora: quita solo lo indicado'
+& $recorte @(@{ archivo = 'orquestador'; texto = 'no esta en la conversacion'; motivo = 'x' })
+[void](Invoke-Script 'exportar-bitacora.ps1' ($base + '-Recortes', $rec)); Assert-Que ($script:codigo -ne 0) 'bitacora: un recorte que no encuentra su texto se detiene'
+& $recorte @(@{ archivo = 'noexiste'; texto = 'Cambia'; motivo = 'x' })
+[void](Invoke-Script 'exportar-bitacora.ps1' ($base + '-Recortes', $rec)); Assert-Que ($script:codigo -ne 0) 'bitacora: un recorte sin archivo se detiene'
+Remove-Item $bor -Recurse -Confirm:$false
+[void](Invoke-Script 'exportar-bitacora.ps1' ($base + '-Desde', $horaColor))
+$b3 = @(Get-ChildItem $bor -Filter *orquestador*.md | ForEach-Object { [IO.File]::ReadAllText($_.FullName) }) -join "`n"
+Assert-Que ($b3.Contains('Cambia el color') -and -not $b3.Contains('demo.docx')) 'bitacora: -Desde empieza en ese mensaje'
+Remove-Item $bor -Recurse -Confirm:$false
+[void](Invoke-Script 'exportar-bitacora.ps1' ($base + '-Hasta', $horaColor0))
+$b3 = @(Get-ChildItem $bor -Filter *orquestador*.md | ForEach-Object { [IO.File]::ReadAllText($_.FullName) }) -join "`n"
+Assert-Que ($b3.Contains('demo.docx') -and -not $b3.Contains('Cambia el color')) 'bitacora: -Hasta termina antes'
+[void](Invoke-Script 'exportar-bitacora.ps1' ($base + '-Desde', 'ayer')); Assert-Que ($script:codigo -ne 0) 'bitacora: rechaza una fecha mal escrita'
 $antesT = [IO.File]::ReadAllLines($req.FullName)
 [void](Invoke-Script 'tapar-dato.ps1' @('-Proyecto', $proy, '-Requisito', "REQ-$num", '-Linea', "$linea", '-Tipo', 'nombre'))
 $desp = [IO.File]::ReadAllLines($req.FullName)
 Assert-Que ($desp.Count -eq $antesT.Count -and $desp[$linea - 1].Contains('<<RETIRADO: nombre>>') -and -not $desp[$linea - 1].Contains('CSV')) 'tapa la linea sin mover las demas'
+}
+if ($Parte -eq 'controles' -and $git) {
+# ---------- 7. Controles que se llevan al proyecto, con fallas a proposito ----------
+Write-Output '7. Controles de secretos, documentos y commit'
+function Invoke-Git { $ErrorActionPreference = 'Continue'; $o = & $git -C $proy @args 2>&1; $script:codigo = $LASTEXITCODE; return ($o -join "`n") }
+function Set-Archivo([string]$Rel, [string]$Texto) { $f = Join-Path $proy $Rel; [void](New-Item -ItemType Directory -Force (Split-Path $f)); [IO.File]::WriteAllText($f, $Texto) }
+[void](Invoke-Git config alias.secretos '!sh scripts/revisar-secretos.sh'); [void](Invoke-Git config alias.docs '!sh scripts/revisar-docs.sh')
+[void](Invoke-Git add -A); [void](Invoke-Git commit -m 'docs: base')
+$o = Invoke-Git secretos --historial; Assert-Que ($script:codigo -eq 0) "un proyecto nuevo pasa con historial: $o"
+$bloquea = @(
+    @('a.yml', "x:`n  - DB_PASSWORD=hola123"), @('a.yml', "db:`n  password: hola123"), @('a.json', '{"a":1,"password":"hola123"}'), @('a.ts', "const u = 'postgres://app:hola123@db/x'"), @('a.yml', 'clave: 12345678')
+    @('a.properties', 'DB_PASS=hola123'), @('con ñ y espacio.ts', "const k = '$aws'")
+)
+foreach ($c in $bloquea) {
+    Set-Archivo $c[0] $c[1]; [void](Invoke-Git add -A); $o = Invoke-Git secretos
+    Assert-Que ($script:codigo -ne 0 -and $o -match 'BLOQUEADO') "debia bloquear $($c[0]): $($c[1])"
+    [void](Invoke-Git rm -q --cached -f $c[0]); Remove-Item -LiteralPath (Join-Path $proy $c[0]) -Confirm:$false
+}
+$permite = [ordered]@{
+    'application.yml' = "spring:`n  datasource:`n    password: `${DB_PASSWORD}`njwt:`n  tokenMinutos: 15`n  token-expiration: 900"; 'appsettings.json' = '{"Jwt":{"TokenMinutes":60,"Secret":""}}'
+    'src/i18n/es.json' = '{"password":"Contraseña","token":"Código"}'; 'contrato/openapi.yaml' = "x:`n  password: { type: string }`n  csrfToken: texto"; 'package.json' = '{"dependencies":{"js-tokens":"9.0.1"}}'
+    '.gitlab-ci.yml' = "variables:`n  POSTGRES_PASSWORD: `$CLAVE_CI"
+}
+foreach ($k2 in $permite.Keys) { Set-Archivo $k2 $permite[$k2] }
+[void](Invoke-Git add -A); $o = Invoke-Git secretos; Assert-Que ($script:codigo -eq 0) "no debia bloquear configuracion normal: $o"
+$o = Invoke-Git commit -m 'chore: configuracion'; Assert-Que ($script:codigo -eq 0) "commit con configuracion normal: $o"
+Set-Archivo 'b.yml' "x:`n  - DB_PASSWORD=hola123"; [void](Invoke-Git add -A); [void](Invoke-Git -c core.hooksPath=/dev/null commit -m 'x'); [void](Invoke-Git rm -q b.yml); [void](Invoke-Git -c core.hooksPath=/dev/null commit -m 'y')
+[void](Invoke-Git secretos); Assert-Que ($script:codigo -eq 0) 'sin --historial solo ve lo actual'
+$o = Invoke-Git secretos --historial; Assert-Que ($script:codigo -ne 0 -and $o -match 'estos commits') '--historial ve un secreto borrado despues'
+[void](Invoke-Git reset -q --hard HEAD~2)
+Add-Content "$proy\docs\scrum\BACKLOG.md" "| RN-01 | Limite | REQ-001:1 | RN | HU-001 |`n| RN-02 | Plazo | REQ-001:2 | RN | HU-001 |" -Encoding UTF8; [void](Invoke-Git add -A)
+$o = Invoke-Git commit -m 'docs: backlog'; Assert-Que ($script:codigo -eq 0 -and $o -match 'AVISO, regla sin') "sin paginas todavia solo avisa: $o"
+Set-Archivo 'docs/wiki/reglas/RN-01-limite.md' '[fuente](../../scrum/BACKLOG.md)'; [void](Invoke-Git add -A)
+$o = Invoke-Git commit -m 'x'; Assert-Que ($script:codigo -ne 0 -and $o -match 'REGLA SIN P.*RN-02') "con la wiki empezada bloquea la regla sin pagina: $o"
+Set-Archivo 'docs/wiki/reglas/RN-02-plazo.md' '[fuente](../../scrum/BACKLOG.md)'; [void](Invoke-Git add -A)
+$o = Invoke-Git commit -m 'docs: reglas'; Assert-Que ($script:codigo -eq 0) "todas las reglas con pagina: $o"
+[void](Invoke-Git rm -q docs/wiki/reglas/RN-02-plazo.md)
+$o = Invoke-Git commit -m 'x'; Assert-Que ($script:codigo -ne 0) 'un commit que solo borra tambien se revisa'
+$cfgP = [IO.File]::ReadAllText("$proy\.claude\settings.json") | ConvertFrom-Json
+Assert-Que ($cfgP.permissions.deny -contains 'PowerShell(git push *--force*)' -and $cfgP.permissions.deny -contains 'Bash(git commit * -n)') 'los permisos cubren las dos terminales'
 }
 Remove-Item Env:GIT_CONFIG_GLOBAL
 

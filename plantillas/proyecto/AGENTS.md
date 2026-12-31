@@ -34,8 +34,13 @@ de negocio con su valor y su ID (RN-02), lo que se decidió no construir y su al
 - Secretos en variables de entorno, documentadas en `.env.example`. No leer `.env`.
 - No registrar en logs contraseñas, tokens ni datos personales.
 
+## Permisos del agente
+Están en `.claude/settings.json`: los controles corren sin preguntar; publicar, descartar cambios o editar los controles pide confirmación; leer `.env`, saltarse los controles, forzar una publicación y editar los requisitos, las alertas o la bitácora está denegado.
+
+Son una ayuda para no equivocarse, no una barrera de seguridad: un comando escrito de otra forma puede no coincidir. La barrera es el pipeline.
+
 ## Git
-- `main` para lo estable, `develop` para integrar y una rama `feature/HU-003-nombre` por historia o grupo que se cierra junto. Se integran con `--no-ff`.
+- `main` para lo estable, `develop` para integrar y una rama `feature/HU-003-nombre`, o `feature/TEC-03-nombre` si es técnica, por tarea o grupo que se cierra junto. Se integran con `--no-ff`.
 - Un commit, un propósito: `tipo(HU-003): resumen`, con tipo `feat`, `fix`, `test`, `docs`, `style`, `refactor`, `build`, `ci` o `chore`.
 - En una copia recién clonada, activa los controles: `git config core.hooksPath .githooks`.
 - No saltar hooks, no reescribir historial. Publicar en el remoto lo confirma la persona.

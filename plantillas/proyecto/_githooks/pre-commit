@@ -2,8 +2,9 @@
 # Secretos, enlaces de la documentacion y pruebas rapidas. El pipeline repite lo mismo.
 # En una copia recien clonada se activa con: git config core.hooksPath .githooks
 set -eu
-[ -n "$(git diff --cached --name-only --diff-filter=ACMR)" ] || exit 0
+# Un commit que solo borra archivos tambien se revisa: puede dejar un enlace roto o una regla sin pagina.
+! git diff --cached --quiet || exit 0
 
-sh scripts/revisar-secretos.sh --preparados
+sh scripts/revisar-secretos.sh
 sh scripts/revisar-docs.sh
 if [ -f scripts/verificar.sh ]; then sh scripts/verificar.sh; fi
