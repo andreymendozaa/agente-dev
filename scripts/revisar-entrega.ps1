@@ -27,10 +27,18 @@ Add-Punto 'Pipeline' ($yml.Count -gt 0) 'Crea .gitlab-ci.yml o .github/workflows
 if ($yml) {
     Add-Punto 'El pipeline bloquea' ($ci -notmatch 'allow_failure:\s*true|continue-on-error:\s*true') 'Hay pasos que pueden fallar sin detenerlo.'
     Add-Punto 'El pipeline revisa secretos y documentos' ($ci -match 'revisar-secretos' -and $ci -match 'revisar-docs') 'Agrega scripts/revisar-secretos.sh y scripts/revisar-docs.sh.'
+    Add-Punto 'El pipeline revisa el historial' ($ci -match 'revisar-secretos\.sh\s+--historial' -and $ci -match 'GIT_DEPTH:\s*["'']?0|fetch-depth:\s*0') 'Usa revisar-secretos.sh --historial y descarga todo el historial (GIT_DEPTH: "0" o fetch-depth: 0).'
     Add-Punto 'El pipeline analiza el codigo' ($ci -match '(?i)lint|ruff|checkstyle|spotbugs|spotless|pint|phpstan|golangci|dotnet format') 'Agrega el analisis estatico de backend y frontend.'
     foreach ($parte in 'backend', 'frontend') { if (Test-Path -LiteralPath (Join-Path $Proyecto $parte)) { Add-Punto "El pipeline cubre $parte" ($ci -match $parte) "Falta $parte en el pipeline." } }
 }
 Add-Punto 'Verificacion rapida del commit' (Test-Path -LiteralPath (Join-Path $Proyecto 'scripts\verificar.sh')) 'Falta scripts/verificar.sh.'
+
+# Con nombre de imagen fijo, "docker compose up" reutiliza una version anterior si ya esta en el equipo.
+$viejas = @(Get-ChildItem -Path (Join-Path $Proyecto 'compose*.y*ml'), (Join-Path $Proyecto 'docker-compose*.y*ml') -ErrorAction SilentlyContinue | Where-Object {
+        $c = [IO.File]::ReadAllText($_.FullName) -replace '(?m)^\s*#.*$', ''
+        @([regex]::Split($c, '(?m)^  (?=[\w\-]+:\s*$)') | Where-Object { $_ -match '(?m)^    build:' -and $_ -match '(?m)^    image:' -and $_ -notmatch '(?m)^    pull_policy:\s*build' }).Count
+    } | ForEach-Object Name)
+Add-Punto 'Docker arranca la version de la carpeta' (-not $viejas) "Un servicio con build e image necesita pull_policy: build en $($viejas -join ', ')."
 
 $bit = @(Get-ChildItem -Path (Join-Path $Proyecto 'docs\bitacora\*.md') -ErrorAction SilentlyContinue | Where-Object Name -ne 'README.md')
 Add-Punto 'Bitacora' ($bit.Count -gt 0) 'Ejecuta exportar-bitacora.ps1.'
