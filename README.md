@@ -49,6 +49,8 @@ Para probarlo desde una copia local: `claude --plugin-dir <carpeta de agente-dev
    ```
    Opciones: java, dotnet, node, python, php, go, mysql, postgres, sqlserver, mongo. Para otra, usa `-Imagenes`.
 3. Haz un ensayo completo con un enunciado inventado.
+4. Si vas a publicar en GitLab, verifica antes la identidad de tu cuenta: sin eso, sus pipelines fallan al instante.
+5. Empieza en una sesión nueva de Claude Code, solo para el proyecto. La bitácora sale de esa sesión.
 
 ## Cómo trabaja
 
@@ -115,10 +117,11 @@ Para no perder requisitos, otro script compara el documento con el backlog, lín
 ## Proceso y trazabilidad
 
 - **`AGENTS.md` propio de cada proyecto**: sus comandos y las reglas que un agente no debe romper, no solo las generales.
-- **Pipeline desde la base** (GitLab por defecto, GitHub si el proyecto lo usa): secretos, documentación, análisis de código, tipos, pruebas y compilación. Repite lo mismo que se ejecuta en local.
+- **Pipeline desde la base** (GitLab por defecto, GitHub si el proyecto lo usa): secretos en todo el historial, documentación, análisis de código, tipos, pruebas y compilación. Repite lo mismo que se ejecuta en local.
 - **Una rama y un commit por historia**, integrados en `develop`. La versión se etiqueta en `main` solo si la verificación pasó.
-- **Una página de wiki por regla de negocio**, enlazada a su requisito, su código y su prueba.
-- **Bitácora real** en `docs/bitacora/`: un script exporta la conversación y los encargos de cada agente, con los datos sensibles tapados. No incluye razonamiento interno, comandos, resultados ni la memoria de la herramienta.
+- **Una página de wiki por regla de negocio**, enlazada a su requisito, su código y su prueba. Cuando ya hay páginas, una regla sin la suya detiene el commit.
+- **Una prueba protege las capas**: falla si una parte del código usa otra que no le corresponde.
+- **Bitácora real** en `docs/bitacora/`: un script exporta la conversación y los encargos de cada agente, con los datos sensibles tapados. No incluye razonamiento interno, comandos, resultados ni la memoria de la herramienta. Puede exportar solo un tramo (`-Desde`, `-Hasta`), y si algo se quita (`-Recortes`) deja una marca con el motivo.
 - **`revisar-entrega.ps1`** comprueba todo lo anterior antes de cerrar y dice qué falta.
 
 En una copia recién clonada, los controles de Git se activan con `git config core.hooksPath .githooks`.
@@ -135,7 +138,8 @@ En una copia recién clonada, los controles de Git se activan con `git config co
 
 - La detección reduce el riesgo, no lo elimina. Puede escaparse un nombre propio en texto libre, una clave sin etiqueta o un pedido bien disfrazado. Si el documento es confidencial, confirma antes que puedes procesarlo con IA.
 - La bitácora sale de una lista de lo permitido, pero un nombre propio puede escaparse. Revísala antes de publicarla; `-Ocultar` tapa las palabras que indiques.
-- El hook no es un aislamiento: un comando rebuscado podría esquivarlo.
+- El hook y los permisos no son un aislamiento: un comando rebuscado podría esquivarlos. La barrera es el pipeline.
+- El control de secretos reconoce formatos conocidos y claves en archivos de configuración. No ve una clave sin formato conocido escrita dentro del código.
 - Dos horas es un límite, no una promesa. Si no todo cabe, se entrega lo obligatorio y se informa lo que falta.
 - No lee `.doc`, `.rar` ni PDF sin `pdftotext` instalado. Lo que no pudo leer aparece en el informe.
 - Los scripts y el hook son para Windows.
