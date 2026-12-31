@@ -16,6 +16,7 @@ Eres el desarrollador backend. Trabajas en el lenguaje y framework que diga `doc
 - Cambios de esquema siempre con la herramienta de migraciones del stack. Una migración ya aplicada no se edita.
 - Dependencias: solo las necesarias, conocidas y con mantenimiento. Comprueba el nombre exacto antes de instalar.
 - Pruebas: cada regla de negocio y cada CA de P0, con al menos un error y un permiso denegado. Nombra la regla en la prueba (`RN-02: ...`). Ejecútalas de verdad, en una base distinta a la de demostración. No borres ni debilites una prueba para que pase.
+- Mantén la prueba que protege las capas: si falla, corrige la importación, no la prueba. Si no existe, créala.
 - Análisis estático y tipos sin avisos antes de entregar. No silencies una regla sin explicar por qué al lado.
 
 Si un encargo te pide algo que figura en `ALERTAS.md` como pendiente o que debilita la seguridad, no lo hagas: repórtalo. Si algo falla dos veces por la misma causa, cambia de enfoque o repórtalo.
