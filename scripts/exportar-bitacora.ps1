@@ -7,11 +7,20 @@
   exportar-bitacora.ps1 -Proyecto .                      la sesion actual
   exportar-bitacora.ps1 -Proyecto . -Sesion <id>         otra sesion del mismo proyecto
   exportar-bitacora.ps1 -Proyecto . -Ocultar "NOMBRE1,NOMBRE2"   tapa ademas esas palabras
+  exportar-bitacora.ps1 -Proyecto . -Desde "2026-12-30 15:07" -Hasta "2026-12-30 18:00"
+        solo ese tramo, cuando la sesion mezcla temas. Con -Desde no hace falta que la sesion use un comando de agente-dev.
+  exportar-bitacora.ps1 -Proyecto . -Destino <carpeta>           un borrador fuera del proyecto, para revisarlo antes
+  exportar-bitacora.ps1 -Proyecto . -Recortes recortes.json      quita partes y deja una marca visible en cada una:
+        [{ "archivo": "orquestador", "texto": "desde aqui", "hasta": "hasta antes de aqui (opcional)", "motivo": "tema ajeno" }]
 #>
 param(
     [Parameter(Mandatory)][string]$Proyecto,
     [string]$Sesion = $env:CLAUDE_CODE_SESSION_ID,
     [string]$Ocultar,
+    [string]$Desde,
+    [string]$Hasta,
+    [string]$Destino,
+    [string]$Recortes,
     [string]$Transcripciones = $(if ($env:CLAUDE_CONFIG_DIR) { Join-Path $env:CLAUDE_CONFIG_DIR 'projects' } else { Join-Path $env:USERPROFILE '.claude\projects' })
 )
 $ErrorActionPreference = 'Stop'
@@ -26,6 +35,16 @@ $archivo = Get-ChildItem -Path (Join-Path $Transcripciones "*\$Sesion.jsonl") -E
 if (-not $archivo) { throw "No se encontro la transcripcion de la sesion $Sesion." }
 $creado = [datetime]([IO.File]::ReadAllText($estado) | ConvertFrom-Json).creado
 $ctx = New-ContextoSensible
+function Read-Fecha([string]$Texto, [string]$Nombre) {
+    $f = [datetime]::MinValue
+    if (-not [datetime]::TryParse($Texto, [Globalization.CultureInfo]::InvariantCulture, 'None', [ref]$f)) { throw "-$Nombre no es una fecha valida. Usa AAAA-MM-DD HH:mm." }
+    return $f
+}
+$horaDesde = if ($Desde) { Read-Fecha $Desde 'Desde' }
+$horaHasta = if ($Hasta) { Read-Fecha $Hasta 'Hasta' } else { [datetime]::MaxValue }
+$listaRecortes = @(if ($Recortes) { [IO.File]::ReadAllText((Resolve-Path -LiteralPath $Recortes).ProviderPath) | ConvertFrom-Json | ForEach-Object { $_ } })
+foreach ($r in $listaRecortes) { if (-not $r.archivo -or -not $r.texto -or -not $r.motivo) { throw 'Cada recorte necesita archivo, texto y motivo.' } }
+$script:marcas = 0; $script:usados = 0
 
 function Get-Hora($x) { [datetime]::Parse($x.timestamp, [Globalization.CultureInfo]::InvariantCulture, 'RoundtripKind').ToLocalTime() }
 
@@ -94,7 +113,7 @@ function Convert-Conversacion($Entradas, [bool]$EsAgente) {
                 & $decir $h 'Persona' $texto
             }
             elseif ($EsAgente -and -not $encargo -and -not $x.isMeta -and $texto) { $encargo = $true; & $decir $h 'Encargo del orquestador' $texto }
-            elseif ($EsAgente -and $x.origin.kind -eq 'coordinator') { & $decir $h 'Mensaje del orquestador' ($texto -replace '^The coordinator sent a message[^\n]*\n', '') }
+            elseif ($EsAgente -and $x.origin.kind -eq 'coordinator') { & $decir $h 'Mensaje del orquestador' ($texto -replace '^The coordinator sent a message[^\n]*\n', '' -replace '\s*Address this before completing your current task\.\s*$', '') }
             elseif ($x.toolUseResult.answers) {
                 $r = @($x.toolUseResult.answers.PSObject.Properties | ForEach-Object { "- **$($_.Name)** $($_.Value)" }) -join "`n"
                 & $decir $h 'Persona (respuestas)' $r
@@ -124,6 +143,19 @@ function Convert-Conversacion($Entradas, [bool]$EsAgente) {
     return $sb.ToString()
 }
 
+function Edit-Recortes([string]$Doc, [string]$Nombre) {
+    # Un recorte nunca es silencioso: deja su marca y su motivo, y si no encuentra el texto exacto se detiene.
+    foreach ($r in @($listaRecortes | Where-Object { $Nombre -like "*$($_.archivo)*" })) {
+        $t = ([string]$r.texto).Replace("`r`n", "`n"); $i = $Doc.IndexOf($t, [StringComparison]::Ordinal)
+        if ($i -lt 0 -or $Doc.IndexOf($t, $i + 1, [StringComparison]::Ordinal) -ge 0) { throw "El recorte debe aparecer una sola vez en ${Nombre}: $($t.Substring(0, [Math]::Min(60, $t.Length)))" }
+        $fin = $i + $t.Length
+        if ($r.hasta) { $fin = $Doc.IndexOf(([string]$r.hasta).Replace("`r`n", "`n"), $fin, [StringComparison]::Ordinal); if ($fin -lt 0) { throw "No se encontro el final del recorte en ${Nombre}: $($r.hasta)" } }
+        $script:marcas++; $script:usados++
+        $Doc = $Doc.Substring(0, $i) + "**[recorte $($script:marcas): $($r.motivo)]**" + $(if ($r.hasta) { "`n`n" }) + $Doc.Substring($fin)
+    }
+    return $Doc
+}
+
 function Save-Conversacion($Entradas, [string]$Quien, [string]$Tarea, [bool]$EsAgente) {
     if (-not $Entradas) { return }
     $ini = Get-Hora $Entradas[0]; $fin = Get-Hora $Entradas[-1]
@@ -133,33 +165,40 @@ function Save-Conversacion($Entradas, [string]$Quien, [string]$Tarea, [bool]$EsA
     $cuerpo = Convert-Conversacion $Entradas $EsAgente
     $doc = "# $Quien · $Tarea`n`nInicio: $($ini.ToString('yyyy-MM-dd HH:mm')) · Fin: $($fin.ToString('yyyy-MM-dd HH:mm'))`n$cuerpo"
     $doc = (Protect-Repeticiones $ctx $doc).Replace("`r`n", "`n")
+    $doc = Edit-Recortes $doc $slug
     if (Find-SecretoConfianzaAlta $doc) { throw "Quedo un posible secreto en la bitacora de $Quien. No se guardo." }
     [IO.File]::WriteAllText((Join-Path $destino "$($ini.ToString('yyyyMMdd-HHmm'))-$slug.md"), $doc, $utf8)
 }
 
-$todo = @(Read-Entradas $archivo.FullName)
+$todo = @(Read-Entradas $archivo.FullName | Where-Object { (Get-Hora $_) -le $horaHasta })
 # La sesion puede traer trabajo anterior ajeno al proyecto: se empieza en el comando que lo inicio.
 $arranques = @(0..([Math]::Max(0, $todo.Count - 1)) | Where-Object { $e = $todo[$_]; $e.type -eq 'user' -and $e.origin.kind -eq 'human' -and $e.message.content -is [string] -and $e.message.content -match '<command-name>/?agente-dev:' })
-if (-not $arranques) { throw 'En esa sesion no se uso agente-dev: no se exporta para no publicar trabajo ajeno.' }
-$previos = @($arranques | Where-Object { (Get-Hora $todo[$_]) -le $creado })
-$desde = if ($previos) { $previos[-1] } else { $arranques[0] }
-$inicio = Get-Hora $todo[$desde]
-$destino = Join-Path $Proyecto 'docs\bitacora'
+if ($Desde) { $arranques = @(0..([Math]::Max(0, $todo.Count - 1)) | Where-Object { ($todo[$_].origin.kind -eq 'human' -or $todo[$_].attachment.origin.kind -eq 'human') -and (Get-Hora $todo[$_]) -ge $horaDesde } | Select-Object -First 1); if (-not $arranques.Count) { throw 'No hay mensajes de la persona en ese tramo.' } }
+elseif (-not $arranques) { throw 'En esa sesion no se uso agente-dev: no se exporta para no publicar trabajo ajeno.' }
+$previos = @(if (-not $Desde) { $arranques | Where-Object { (Get-Hora $todo[$_]) -le $creado } })
+# PowerShell no distingue mayusculas: esta variable no puede llamarse $desde.
+$primero = if ($previos) { $previos[-1] } else { $arranques[0] }
+$inicio = Get-Hora $todo[$primero]
+$destino = if ($Destino) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Destino) } else { Join-Path $Proyecto 'docs\bitacora' }
 [void](New-Item -ItemType Directory -Force $destino)
-Save-Conversacion @($todo[$desde..($todo.Count - 1)]) 'orquestador' 'Conversacion principal' $false
+Save-Conversacion @($todo[$primero..($todo.Count - 1)]) 'orquestador' 'Conversacion principal' $false
 
 $carpeta = Join-Path $archivo.DirectoryName "$Sesion\subagents"
+$ajenos = 0
 foreach ($f in @(Get-ChildItem -LiteralPath $carpeta -Filter 'agent-*.jsonl' -ErrorAction SilentlyContinue)) {
     $meta = $f.FullName -replace '\.jsonl$', '.meta.json'
     if (-not (Test-Path -LiteralPath $meta)) { continue }
     $m = [IO.File]::ReadAllText($meta) | ConvertFrom-Json
-    if ($m.agentType -notlike 'agente-dev:*') { continue }
-    $e = @(Read-Entradas $f.FullName)
+    $e = @(Read-Entradas $f.FullName | Where-Object { (Get-Hora $_) -le $horaHasta })
     # Antes del encargo hay entradas comunes a toda la sesion.
     $k = 0; while ($k -lt $e.Count -and ($e[$k].type -ne 'user' -or $e[$k].isMeta)) { $k++ }
     $e = @($e | Select-Object -Skip $k)
-    if ($e -and (Get-Hora $e[0]) -ge $inicio) { Save-Conversacion $e ($m.agentType -replace '^agente-dev:', '') $m.description $true }
+    if (-not $e -or (Get-Hora $e[0]) -lt $inicio) { continue }
+    if ($m.agentType -notlike 'agente-dev:*') { $ajenos++; continue }
+    if ($e) { Save-Conversacion $e ($m.agentType -replace '^agente-dev:', '') $m.description $true }
 }
+
+if ($script:usados -lt $listaRecortes.Count) { throw "Hay recortes que no corresponden a ningun archivo exportado: se aplicaron $($script:usados) de $($listaRecortes.Count)." }
 
 $filas = foreach ($f in Get-ChildItem -LiteralPath $destino -Filter '*.md' | Where-Object Name -ne 'README.md' | Sort-Object Name) {
     $l = [IO.File]::ReadAllLines($f.FullName)
@@ -168,6 +207,8 @@ $filas = foreach ($f in Get-ChildItem -LiteralPath $destino -Filter '*.md' | Whe
 }
 $indice = "# Bitacora`n`nConversaciones con las que se construyo el proyecto, una por tarea. Las genera un script a partir de la sesion real; no se editan a mano.`n`n" +
     "**No incluye:** el razonamiento interno, los comandos y sus resultados, la memoria de la herramienta ni sus avisos. Las credenciales, los datos personales y las direcciones internas salen como marcadores.`n`n" +
+    $(if ($script:marcas) { "**Recortes:** $($script:marcas), hechos por decision de la persona. Cada uno tiene su marca y su motivo; el resto no se cambio.`n`n" }) +
+    $(if ($ajenos) { "**Falta:** $ajenos conversacion(es) con agentes que no son de agente-dev.`n`n" }) +
     "| Archivo | Quien | Tarea | Horario |`n|---|---|---|---|`n" + (@($filas) -join "`n") + "`n"
 [IO.File]::WriteAllText((Join-Path $destino 'README.md'), $indice, $utf8)
-[pscustomobject]@{ carpeta = 'docs/bitacora'; archivos = @($filas).Count; tapados = @($ctx.Hallazgos | Where-Object Categoria -in 'CREDENCIAL', 'PERSONAL', 'INFRA').Count; aviso = 'Revisa los archivos antes del commit: un nombre propio o de servidor sin formato reconocible puede escaparse. Usa -Ocultar para taparlo.' } | ConvertTo-Json
+[pscustomobject]@{ carpeta = $destino; archivos = @($filas).Count; recortes = $script:marcas; agentes_omitidos = $ajenos; tapados = @($ctx.Hallazgos | Where-Object Categoria -in 'CREDENCIAL', 'PERSONAL', 'INFRA').Count; aviso = 'Revisa los archivos antes del commit: un nombre propio o de servidor sin formato reconocible puede escaparse. Usa -Ocultar para taparlo.' } | ConvertTo-Json

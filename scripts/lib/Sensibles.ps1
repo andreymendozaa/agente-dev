@@ -249,7 +249,8 @@ function Protect-Texto {
         foreach ($m in @([regex]::Matches($l, '(?<![A-Za-z])(?:c\.?\s?c\.?|c[eé]dula|documento(?: de identidad)?|identificaci[oó]n)(?![a-zñ])[^\d\r\n|]{0,25}(\d{1,3}(?:[.\s]?\d{3}){2,3})(?!\d)', $ignorarMay))) {
             $l = $l.Replace($m.Groups[1].Value, (Add-Hallazgo $Ctx 'PERSONAL' 'Documento de identidad' $m.Groups[1].Value $Archivo $n '-'))
         }
-        foreach ($m in @([regex]::Matches($l, '(?<![\d_])(?:\+?57[\s\-]?)?3\d{2}[\s.\-]?\d{3}[\s.\-]?\d{4}(?!\d)'))) {
+        # El numero de una corrida o tarea en la direccion de un pipeline no es un telefono.
+        foreach ($m in @([regex]::Matches($l, '(?<![\d_])(?<!/(?:pipelines|jobs|runs)/)(?:\+?57[\s\-]?)?3\d{2}[\s.\-]?\d{3}[\s.\-]?\d{4}(?!\d)'))) {
             $l = $l.Replace($m.Value, (Add-Hallazgo $Ctx 'PERSONAL' 'Telefono' $m.Value $Archivo $n '-'))
         }
 
